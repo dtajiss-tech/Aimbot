@@ -1,0 +1,155 @@
+-- AIMBOT HP BY ARCIPS
+-- PAKE TOGGLE ICON DI LAYAR
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local Camera = Workspace.CurrentCamera
+local Player = Players.LocalPlayer
+local Mouse = Player:GetMouse()
+local UserInput = game:GetService("UserInputService")
+
+local Aimbot = {
+    Enabled = true,
+    FOV = 200,
+    Smooth = 0.2,
+    AimPart = "Head",
+    TeamCheck = true,
+    WallCheck = true,
+    Silent = true,
+    Prediction = 0.15
+}
+
+-- BUAT ICON TOGGLE DI LAYAR
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = Player.PlayerGui
+
+local ToggleButton = Instance.new("ImageButton")
+ToggleButton.Size = UDim2.new(0, 70, 0, 70)
+ToggleButton.Position = UDim2.new(0.9, -35, 0.1, 0)
+ToggleButton.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+ToggleButton.BackgroundTransparency = 0.2
+ToggleButton.BorderSizePixel = 0
+ToggleButton.Parent = ScreenGui
+
+-- BIKIN BENTUK BULAT
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim2.new(1, 0, 1, 0)
+UICorner.Parent = ToggleButton
+
+-- TEXT DI DALAM ICON
+local Label = Instance.new("TextLabel")
+Label.Size = UDim2.new(1, 0, 1, 0)
+Label.BackgroundTransparency = 1
+Label.Text = "🔫"
+Label.TextColor3 = Color3.fromRGB(255, 255, 255)
+Label.TextSize = 30
+Label.TextScaled = true
+Label.Font = Enum.Font.SourceSansBold
+Label.Parent = ToggleButton
+
+-- FUNGSI TOGGLE
+ToggleButton.MouseButton1Click:Connect(function()
+    Aimbot.Enabled = not Aimbot.Enabled
+    if Aimbot.Enabled then
+        ToggleButton.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+        Label.Text = "🔫"
+    else
+        ToggleButton.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+        Label.Text = "⛔"
+    end
+end)
+
+-- FUNGSI GET TARGET
+local function GetTarget()
+    local Closest = nil
+    local Dist = Aimbot.FOV
+    
+    for _, v in pairs(Players:GetPlayers()) do
+        if v == Player then continue end
+        if not v.Character then continue end
+        if not v.Character:FindFirstChild("Humanoid") then continue end
+        if v.Character.Humanoid.Health <= 0 then continue end
+        if Aimbot.TeamCheck and v.Team == Player.Team then continue end
+        
+        local Part = v.Character:FindFirstChild(Aimbot.AimPart)
+        if not Part then Part = v.Character:FindFirstChild("UpperTorso") end
+        if not Part then continue end
+        
+        local Pos, OnScreen = Camera:WorldToScreenPoint(Part.Position)
+        if not OnScreen then continue end
+        
+        local Mag = (Vector2.new(Mouse.X, Mouse.Y) - Vector2.new(Pos.X, Pos.Y)).Magnitude
+        
+        if Aimbot.WallCheck then
+            local Ray = RaycastParams.new()
+            Ray.FilterType = Enum.RaycastFilterType.Blacklist
+            Ray.FilterDescendantsInstances = {Player.Character}
+            local Result = Workspace:Raycast(Camera.CFrame.Position, (Part.Position - Camera.CFrame.Position).Unit * 999, Ray)
+            if Result and Result.Instance and Result.Instance.Parent ~= v.Character then
+                continue
+            end
+        end
+        
+        if Mag < Dist then
+            Dist = Mag
+            Closest = v
+        end
+    end
+    return Closest
+end
+
+-- LOOP AIMBOT
+RunService.RenderStepped:Connect(function()
+    if not Aimbot.Enabled then return end
+    
+    local Target = GetTarget()
+    if not Target then return end
+    
+    local Part = Target.Character:FindFirstChild(Aimbot.AimPart)
+    if not Part then Part = Target.Character:FindFirstChild("UpperTorso") end
+    if not Part then return end
+    
+    local Vel = Target.Character:FindFirstChild("HumanoidRootPart") and Target.Character.HumanoidRootPart.Velocity or Vector3.new(0,0,0)
+    local PredPos = Part.Position + (Vel * Aimbot.Prediction)
+    
+    if Aimbot.Silent then
+        Camera.CFrame = CFrame.new(Camera.CFrame.Position, PredPos)
+    else
+        local ScreenPos = Camera:WorldToScreenPoint(PredPos)
+        mousemoverel(ScreenPos.X - Mouse.X, ScreenPos.Y - Mouse.Y)
+    end
+end)
+
+-- BIAR BISA DI DRAG ICON NYA
+local Dragging = false
+local DragStart = nil
+local StartPos = nil
+
+ToggleButton.InputBegan:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.Touch then
+        Dragging = true
+        DragStart = Input.Position
+        StartPos = ToggleButton.Position
+    end
+end)
+
+ToggleButton.InputEnded:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.Touch then
+        Dragging = false
+    end
+end)
+
+UserInput.InputChanged:Connect(function(Input)
+    if Dragging and Input.UserInputType == Enum.UserInputType.Touch then
+        local Delta = Input.Position - DragStart
+        ToggleButton.Position = UDim2.new(
+            StartPos.X.Scale + (Delta.X / 1000),
+            0,
+            StartPos.Y.Scale + (Delta.Y / 1000),
+            0
+        )
+    end
+end)
+
+print("AIMBOT HP AKTIF! TEKAN ICON MERAH DI LAYAR")
